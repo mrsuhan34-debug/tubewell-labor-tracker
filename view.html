@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12323d">
+<title>টিউবওয়েল হাজিরি – দেখুন</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=7">
+<style>
+  main{padding-bottom:30px}
+  .live{font-size:13px;color:var(--green);font-weight:600;margin-top:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .chip{display:flex;flex-direction:column;align-items:center;width:70px;text-align:center;font-size:13px;font-weight:600}
+  .chip .av{width:54px;height:54px;margin-bottom:3px}
+  .big-n{font-size:34px;font-weight:800;color:var(--green);font-family:'Noto Serif Bengali',serif;line-height:1.1}
+  .vrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .vrow:first-of-type{border-top:0}
+  .vrow .name{flex:1;font-weight:600;font-size:16px;word-break:break-word}
+  .badge.in{background:var(--green-bg);color:var(--green);border-color:#b9dcc6}
+  .badge.none{background:#f1ede2;color:var(--muted)}
+  .dtag{display:inline-block;font-size:12.5px;color:var(--brass-d);font-weight:600;margin:2px 0 4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div><span class="brand">টিউবওয়েল হাজিরি</span><span class="tag">শুধু দেখার জন্য</span></div>
+  </header>
+  <section class="hero" id="appHero">
+    <div class="hero-text">
+      <div class="kicker">দৈনিক হাজিরি খাতা</div>
+      <h1>কল বসানো ও বোরিং</h1>
+      <p>আজ কারা কাজে আছে</p>
+    </div>
+  </section>
+  <main id="view"></main>
+</div>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script defer src="scene3d.js?v=5"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="firebase-config.js?v=5"></script>
+<script defer src="db.js?v=5"></script>
+<script>
+/* এই পেজ শুধু দেখার জন্য: কোথাও DB.set / DB.del ডাকা হয় না, কোনো পিনও লাগে না */
+window.addEventListener('DOMContentLoaded', () => {
+  const $ = s => document.querySelector(s);
+  const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const fmtDate = s => { const [y, m, d] = s.split('-'); return bn(d + '/' + m + '/' + y); };
+  const LABEL = { half: 'হাফ ডে', full: 'ফুল ডে', double: 'ডাবল' };
+  const workDates = w => (w.dates && w.dates.length) ? w.dates : [w.date];
+  const workers = () => Object.values(DB.data.workers).sort((a, b) => a.created - b.created);
+  const att = (w, n, k) => DB.data.atts[w + '_d' + n + '_' + k];
+  const isIn = a => !!a && (a.status === 'present' || a.status in LABEL);
+  const av = (k, cls) => k.photo ? `<img class="av ${cls || ''}" src="${k.photo}">` : `<div class="av ph ${cls || ''}">👷</div>`;
+  let date = todayStr();
+
+  if (typeof Scene3D !== 'undefined') Scene3D.mount($('#appHero'), 'banner');
+
+  function render() {
+    const wl = workers();
+    const works = Object.values(DB.data.works).filter(w => workDates(w).includes(date)).sort((a, b) => b.created - a.created);
+    const present = new Set(), absent = new Set();
+    works.forEach(w => {
+      const n = workDates(w).indexOf(date) + 1;
+      wl.forEach(k => { const a = att(w.id, n, k.id); if (isIn(a)) present.add(k.id); else if (a && a.status === 'absent') absent.add(k.id); });
+    });
+    const inList = wl.filter(k => present.has(k.id));
+    const absN = wl.filter(k => !present.has(k.id) && absent.has(k.id)).length;
+
+    let h = '';
+    if (!DB.online) h += `<div class="demo">⚠️ এই ফোনে লাইভ ডেটা নেই। অ্যাডমিন Firebase চালু করলে তবেই সবার ফোনে হাজিরি দেখা যাবে।</div>`;
+    h += `<div class="card"><label style="margin-top:0">তারিখ</label>
+      <div class="row"><input type="date" id="dateSel" value="${date}"><button class="btn sm" id="todayBtn">আজ</button></div>
+      ${DB.online ? '<div class="live">🟢 লাইভ — নিজে থেকেই আপডেট হয়</div>' : ''}</div>`;
+    h += `<div class="card"><h2>${date === todayStr() ? 'আজ' : fmtDate(date)} কারা কাজে আছে</h2>
+      <div class="row"><div class="big-n">${bn(inList.length)}</div><div style="font-size:15px">জন উপস্থিত${absN ? `<br><span class="muted" style="font-size:13px">${bn(absN)} জন অনুপস্থিত</span>` : ''}</div></div>`;
+    h += inList.length ? `<div class="chips">${inList.map(k => `<div class="chip">${av(k)}<span>${esc(k.name)}</span></div>`).join('')}</div>`
+      : `<div class="muted" style="margin-top:8px">এখনো কেউ উপস্থিত ধরা হয়নি।</div>`;
+    h += '</div>';
+
+    if (!works.length) h += `<div class="empty">${fmtDate(date)} তারিখে কোনো কাজ নেই।</div>`;
+    works.forEach(w => {
+      const ds = workDates(w), n = ds.indexOf(date) + 1;
+      h += `<div class="card">`;
+      if (w.photo) h += `<img class="work-photo" src="${w.photo}">`;
+      if (w.text) h += `<div class="note">📍 ${esc(w.text)}</div>`;
+      if (w.voice) h += `<div class="voice-l">🔊 ভয়েস নোট</div><audio controls preload="metadata" src="${w.voice}"></audio>`;
+      if (ds.length > 1) h += `<div class="dtag">দিন ${bn(n)} / ${bn(ds.length)}</div>`;
+      if (!wl.length) h += `<div class="empty">কোনো লেবার নেই।</div>`;
+      wl.forEach(k => {
+        const a = att(w.id, n, k.id);
+        const b = isIn(a) ? `<span class="badge in">✔ উপস্থিত${a.status in LABEL ? ' · ' + LABEL[a.status] : ''}</span>`
+          : (a && a.status === 'absent') ? `<span class="badge abs">অনুপস্থিত</span>` : `<span class="badge none">ধরা হয়নি</span>`;
+        h += `<div class="vrow">${av(k)}<div class="name">${esc(k.name)}</div>${b}</div>`;
+      });
+      h += '</div>';
+    });
+    $('#view').innerHTML = h;
+    $('#dateSel').onchange = e => { if (e.target.value) { date = e.target.value; render(); } };
+    $('#todayBtn').onclick = () => { date = todayStr(); render(); };
+  }
+
+  /* অডিও চলার সময় রি-রেন্ডার করলে শব্দ কেটে যায়, তাই অপেক্ষা করে */
+  let pending = false;
+  const playing = () => [...document.querySelectorAll('audio')].some(a => !a.paused && !a.ended);
+  DB.onChange(() => { if (playing()) { pending = true; return; } render(); });
+  document.addEventListener('pause', e => { if (e.target.tagName === 'AUDIO' && pending) { pending = false; render(); } }, true);
+  render();
+});
+</script>
+</body>
+</html>
