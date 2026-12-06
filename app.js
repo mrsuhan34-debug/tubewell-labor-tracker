@@ -1,4 +1,4 @@
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const NEED = { db: 5, scene: 5 }; // db.js ও scene3d.js-এর সংস্করণ
 const $ = s => document.querySelector(s);
 const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
@@ -30,12 +30,12 @@ const thumb = w => w.photo ? `<img class="thumb" src="${w.photo}">` : `<div clas
 const av = (k, cls) => k.photo ? `<img class="av ${cls || ''}" src="${k.photo}">` : `<div class="av ph ${cls || ''}">👷</div>`;
 const dayOpen = {}; // 'কাজ_দিন' -> খোলা/বন্ধ (ডিফল্ট: শেষ দিন খোলা)
 
-let role = ss.get('role');
+let role = ss.get('role') === 'admin' ? 'admin' : null; // শুধু অ্যাডমিন ঢুকতে পারে (কর্মচারী প্যানেল এখন /view লিংকে, শুধু দেখার জন্য)
 let tab = 'hajiri';
 let date = todayStr();
 let userAct = false;
 
-const S = () => Object.assign({ half: 250, full: 500, double: 1000, staffPin: '1234', adminPin: '9999' }, DB.data.settings.main || {});
+const S = () => Object.assign({ half: 250, full: 500, double: 1000, adminPin: '9999' }, DB.data.settings.main || {});
 const workers = () => Object.values(DB.data.workers).sort((a, b) => a.created - b.created);
 const mount3d = (el, m) => { if (typeof Scene3D !== 'undefined') Scene3D.mount(el, m); };
 
@@ -86,7 +86,6 @@ function showLogin() {
 $('#pinBtn').onclick = () => {
   const p = $('#pin').value.trim(), s = S();
   if (p === s.adminPin) role = 'admin';
-  else if (p === s.staffPin) role = 'staff';
   else { $('#pinErr').textContent = 'ভুল পিন'; return; }
   ss.set('role', role);
   $('#pin').value = ''; $('#pinErr').textContent = '';
@@ -97,7 +96,7 @@ $('#logout').onclick = () => { ss.del('role'); role = null; tab = 'hajiri'; show
 
 function start() {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
-  $('#roleTag').textContent = role === 'admin' ? 'অ্যাডমিন' : 'কর্মচারী';
+  $('#roleTag').textContent = 'অ্যাডমিন';
   mount3d($('#appHero'), 'banner');
   render();
 }
@@ -291,10 +290,13 @@ function viewAdmin() {
     <div><label>ডাবল</label><input type="number" id="rDouble" value="${s.double}"></div></div>
     <p style="font-size:12px;color:var(--muted)">নতুন রেট শুধু ভবিষ্যতের হাজিরিতে কাজ করবে, পুরনো হিসাব বদলাবে না।</p>
     <button class="btn primary" data-act="saveRates">রেট সেভ করুন</button></div>`;
-  h += `<div class="card"><h2>পিন বদলান</h2>
-    <label>কর্মচারীর পিন (শুধু সংখ্যা)</label><input type="text" inputmode="numeric" id="pStaff" value="${esc(s.staffPin)}">
-    <label>অ্যাডমিন পিন (শুধু সংখ্যা)</label><input type="text" inputmode="numeric" id="pAdmin" value="${esc(s.adminPin)}">
+  h += `<div class="card"><h2>অ্যাডমিন পিন বদলান</h2>
+    <label>৪-৮ সংখ্যা</label><input type="text" inputmode="numeric" id="pAdmin" value="${esc(s.adminPin)}">
     <button class="btn primary" style="margin-top:10px" data-act="savePins">পিন সেভ করুন</button></div>`;
+  h += `<div class="card"><h2>🔗 দেখার লিংক (কাস্টমার / লেবার)</h2>
+    <p class="muted" style="font-size:13px;margin:0 0 8px">এই লিংকে কোনো পিন লাগে না। এখানে শুধু দেখা যায় (কারা উপস্থিত), কিছু বদলানো যায় না। টাকার হিসাব দেখা যায় না।</p>
+    <input type="text" readonly id="viewLink" value="${esc(location.origin + '/view')}">
+    <div class="row wrap" style="margin-top:8px"><button class="btn sm" data-act="copyLink">📋 কপি</button><button class="btn sm" data-act="shareLink">📤 শেয়ার</button></div></div>`;
   h += `<div class="card"><div class="row between"><h2>লেবার তালিকা</h2><button class="btn primary sm" data-act="addWorker">➕ নতুন লেবার</button></div>`;
   const wl = workers();
   if (!wl.length) h += '<div class="empty">এখনো কোনো লেবার নেই।</div>';
@@ -551,7 +553,7 @@ function handle(b) {
   }
   else if (act === 'delWork') {
     if (!confirm('এই কাজ ও এর সব দিনের হাজিরি ও হিসাব মুছবেন?')) return;
-    Object.keys(DB.data.atts).filter(i => i.startsWith(w + '_d')).forEach(i => DB.del('atts', i));
+    Object.entries(DB.data.atts).filter(([i, a]) => i.startsWith(w + '_') || a.workId === w).forEach(([i]) => DB.del('atts', i));
     DB.del('works', w);
   }
   else if (act === 'openWork') {
@@ -622,9 +624,16 @@ function handle(b) {
     toast('রেট সেভ হয়েছে');
   }
   else if (act === 'savePins') {
-    const a = $('#pAdmin').value.trim(), s = $('#pStaff').value.trim();
-    if (!/^\d{4,8}$/.test(a) || !/^\d{4,8}$/.test(s) || a === s) { toast('দুটি আলাদা পিন দিন (৪-৮ সংখ্যা)'); return; }
-    DB.set('settings', 'main', { adminPin: a, staffPin: s }); toast('পিন সেভ হয়েছে');
+    const a = $('#pAdmin').value.trim();
+    if (!/^\d{4,8}$/.test(a)) { toast('৪-৮ সংখ্যার পিন দিন'); return; }
+    DB.set('settings', 'main', { adminPin: a }); toast('পিন সেভ হয়েছে');
+  }
+  else if (act === 'copyLink' || act === 'shareLink') {
+    const url = location.origin + '/view';
+    if (act === 'shareLink' && navigator.share) { navigator.share({ title: 'টিউবওয়েল হাজিরি', url }).catch(() => {}); return; }
+    const done = () => toast('লিংক কপি হয়েছে');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => { $('#viewLink').select(); document.execCommand('copy'); done(); });
+    else { $('#viewLink').select(); document.execCommand('copy'); done(); }
   }
   else if (act === 'addWorker') workerModal(null);
   else if (act === 'editWorker') workerModal(k);
