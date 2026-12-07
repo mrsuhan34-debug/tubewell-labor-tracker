@@ -1,10 +1,8 @@
-// Firebase Console > Project settings > Your apps > Web app এর config এখানে বসান।
-// ফাঁকা রাখলে অ্যাপ "ডেমো মোডে" চলবে (শুধু এই ফোন/ব্রাউজারে ডেটা থাকবে)।
-window.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+const firebaseConfig = {
+  apiKey: "AIzaSyBNNonkH1PADbzUZfJX81p9vLAqRaGqugY",
+  authDomain: "tubewell-hajiri-e9e2e.firebaseapp.com",
+  projectId: "tubewell-hajiri-e9e2e",
+  storageBucket: "tubewell-hajiri-e9e2e.firebasestorage.app",
+  messagingSenderId: "61040903958",
+  appId: "1:61040903958:web:2f58e3b7c6b29cd5983237",
 };
