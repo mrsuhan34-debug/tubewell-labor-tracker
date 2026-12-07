@@ -1,4 +1,4 @@
-const firebaseConfig = {
+window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBNNonkH1PADbzUZfJX81p9vLAqRaGqugY",
   authDomain: "tubewell-hajiri-e9e2e.firebaseapp.com",
   projectId: "tubewell-hajiri-e9e2e",
