@@ -5,4 +5,5 @@ const firebaseConfig = {
   storageBucket: "tubewell-hajiri-e9e2e.firebasestorage.app",
   messagingSenderId: "61040903958",
   appId: "1:61040903958:web:2f58e3b7c6b29cd5983237",
+  measurementId: "G-GHBH8NC8NW"
 };
